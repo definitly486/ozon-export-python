@@ -396,7 +396,7 @@ def import_encrypted_database():
             restored.close()
         temporary_path.unlink(missing_ok=True)
         temporary_path = None
-        return jsonify(ok=True, message="Резервная копия успешно восстановлена. Данные Ozon, ПСБ и Сбербанка заменены содержимым файла.")
+        return jsonify(ok=True, message="Резервная копия успешно восстановлена. Данные Ozon, ПСБ, Сбербанка и Новикомбанка заменены содержимым файла.")
     except (OSError, sqlite3.DatabaseError, ValueError) as exc:
         return jsonify(error=f"Не удалось восстановить базу: {exc}"), 400
     finally:
