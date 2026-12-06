@@ -4,7 +4,7 @@ import csv
 import hashlib
 import io
 import re
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -57,6 +57,9 @@ def parse_novikom_csv(content: bytes) -> list[dict[str, Any]]:
         try:
             raw_date = str(row.get("Дата проводки") or "").strip()
             dt = datetime.strptime(raw_date, "%d/%m/%Y")
+            if dt.date() > date.today():
+                skipped += 1
+                continue
             document = str(row.get("Номер документа") or "").strip()
             account = re.sub(r"\s+", "", str(row.get("Счет") or ""))
             debit = _amount(row.get("Дебет", ""))
