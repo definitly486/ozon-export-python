@@ -190,6 +190,19 @@ $('sortOrder').onchange=render;
 $('exclude').onchange=()=>{if($('exclude').checked)operations.forEach((r,i)=>{if(isOzon(r))selected.delete(i);});render();};
 $('all').onclick=()=>{filtered().forEach(({i})=>selected.add(i));render();};
 $('none').onclick=()=>{selected.clear();render();};
+$('exportPeriod').onclick=async()=>{
+ const start=$('start').value,end=$('end').value;
+ if(!start||!end||start>end){msg('Проверьте даты периода.',true);return;}
+ const button=$('exportPeriod');button.disabled=true;msg('Формирую CSV всей истории за выбранный период…');
+ try{
+  const response=await fetch(`/api/export/period?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`);
+  if(!response.ok){const data=await response.json();throw Error(data.error||'Не удалось экспортировать период');}
+  const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download=`bank_operations_${start}_${end}.csv`;link.click();URL.revokeObjectURL(url);
+  msg('Экспортирована вся подтверждённая история за выбранный период.');
+ }catch(error){msg(error.message,true);}
+ finally{button.disabled=false;}
+};
 $('export').onclick=async()=>{
  const items=operations.filter((_,i)=>selected.has(i) && operations[i].status!=='GROUP_OPERATION_HOLD');
  try {
