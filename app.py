@@ -15,6 +15,8 @@ from psb_importer import PsbStatementError, convert_psb_operations, parse_psb_cs
 from psb_storage import get_all_psb_operations, get_psb_stats, sync_psb_operations
 from sber_importer import SberStatementError, convert_sber_operations, parse_sber_pdf
 from sber_storage import get_all_sber_operations, get_sber_stats, sync_sber_operations
+from novikom_importer import NovikomStatementError, convert_novikom_operations, parse_novikom_csv
+from novikom_storage import get_all_novikom_operations, get_novikom_stats, sync_novikom_operations
 from receipts_routes import receipts_bp
 
 app = Flask(__name__)
@@ -82,7 +84,8 @@ def _combined_transactions(start: date, end: date):
     )
     psb_rows = convert_psb_operations(get_all_psb_operations(), start, end)
     sber_rows = convert_sber_operations(get_all_sber_operations(), start, end)
-    items = ozon_rows + psb_rows + sber_rows
+    novikom_rows = convert_novikom_operations(get_all_novikom_operations(), start, end)
+    items = ozon_rows + psb_rows + sber_rows + novikom_rows
     items.sort(key=lambda row: row.get("time", ""), reverse=True)
     return items, {
         "confirmed": ozon_summary["confirmed"],
@@ -90,6 +93,7 @@ def _combined_transactions(start: date, end: date):
         "excluded_other": ozon_summary["excluded_other"],
         "psb": len(psb_rows),
         "sber": len(sber_rows),
+        "novikom": len(novikom_rows),
     }
 
 
@@ -102,7 +106,7 @@ def list_operations():
             items=items,
             count=len(items),
             summary=summary,
-            database={**get_stats(), "psb_total": get_psb_stats()["total"], "sber_total": get_sber_stats()["total"]},
+            database={**get_stats(), "psb_total": get_psb_stats()["total"], "sber_total": get_sber_stats()["total"], "novikom_total": get_novikom_stats()["total"]},
         )
     except (ValueError, OzonApiError) as exc:
         return jsonify(error=str(exc)), 400
@@ -117,6 +121,9 @@ def database_stats():
     sber_stats = get_sber_stats()
     stats["sber_total"] = sber_stats["total"]
     stats["sber_last_sync_at"] = sber_stats["last_sync_at"]
+    novikom_stats = get_novikom_stats()
+    stats["novikom_total"] = novikom_stats["total"]
+    stats["novikom_last_sync_at"] = novikom_stats["last_sync_at"]
     return jsonify(stats)
 
 
@@ -210,6 +217,39 @@ def import_psb_statement():
             database={**get_stats(), "psb_total": get_psb_stats()["total"]},
         )
     except (PsbStatementError, ValueError, OzonApiError) as exc:
+        return jsonify(error=str(exc)), 400
+
+
+@app.post("/api/novikom/import")
+def import_novikom_statement():
+    try:
+        start, end = _requested_period()
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+
+    uploaded = request.files.get("file")
+    if uploaded is None or not uploaded.filename:
+        return jsonify(error="Выберите OCR CSV-выписку Новикомбанка."), 400
+    if not uploaded.filename.lower().endswith(".csv"):
+        return jsonify(error="Для Новикомбанка выберите CSV-файл, полученный после OCR выписки PDF."), 400
+    try:
+        parsed = parse_novikom_csv(uploaded.read())
+        sync_summary = sync_novikom_operations(parsed)
+        items, summary = _combined_transactions(start, end)
+        return jsonify(
+            items=items,
+            count=len(items),
+            summary=summary,
+            sync=sync_summary,
+            novikom={"imported_from_file": len(parsed), "database_total": get_novikom_stats()["total"]},
+            database={
+                **get_stats(),
+                "psb_total": get_psb_stats()["total"],
+                "sber_total": get_sber_stats()["total"],
+                "novikom_total": get_novikom_stats()["total"],
+            },
+        )
+    except (NovikomStatementError, ValueError, OzonApiError) as exc:
         return jsonify(error=str(exc)), 400
 
 
