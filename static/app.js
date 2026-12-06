@@ -253,6 +253,7 @@ async function checkDatabaseForExternalChanges(){
   const stats=await response.json(),sync=stats.last_sync_at||null,total=Number(stats.total||0);
   const psbSync=stats.psb_last_sync_at||null,psbTotal=Number(stats.psb_total||0);
   const sberSync=stats.sber_last_sync_at||null,sberTotal=Number(stats.sber_total||0);
+  const novikomSync=stats.novikom_last_sync_at||null,novikomTotal=Number(stats.novikom_total||0);
   const changed=sync!==lastDatabaseSync||(lastDatabaseTotal!==null&&total!==lastDatabaseTotal)||
    psbSync!==lastPsbSync||(lastPsbTotal!==null&&psbTotal!==lastPsbTotal)||
    sberSync!==lastSberSync||(lastSberTotal!==null&&sberTotal!==lastSberTotal)||
