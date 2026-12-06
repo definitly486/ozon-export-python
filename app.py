@@ -367,6 +367,38 @@ def import_encrypted_database():
                 pass
 
 
+@app.get("/api/export/period")
+def export_period_csv():
+    """Export every confirmed operation from every bank in the selected date range."""
+    try:
+        start, end = _requested_period()
+        items, _summary = _combined_transactions(start, end)
+    except (ValueError, OzonApiError) as exc:
+        return jsonify(error=str(exc)), 400
+
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, delimiter=";", quoting=csv.QUOTE_MINIMAL, lineterminator="\\r\\n")
+    writer.writerow(["Дата", "Банк", "Название", "Цель", "Категория", "Дебет", "Кредит", "Итого"])
+    exported = 0
+    for row in items:
+        if not isinstance(row, dict) or row.get("status") != CONFIRMED_STATUS:
+            continue
+        writer.writerow([
+            row.get("date_local", row.get("time", "")), row.get("source") or "Ozon", row.get("name", ""),
+            row.get("purpose", ""), row.get("category", ""),
+            row.get("debit", ""), row.get("credit", ""), row.get("amount", ""),
+        ])
+        exported += 1
+
+    if exported == 0:
+        return jsonify(error="За выбранный период нет подтверждённых операций для экспорта."), 404
+
+    data = "\\ufeff" + output.getvalue()
+    filename = f"bank_operations_{start.isoformat()}_{end.isoformat()}.csv"
+    return send_file(io.BytesIO(data.encode("utf-8")), mimetype="text/csv; charset=utf-8",
+                     as_attachment=True, download_name=filename)
+
+
 @app.post("/api/export")
 def export_csv():
     payload = request.get_json(silent=True) or {}
