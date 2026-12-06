@@ -377,7 +377,7 @@ def export_period_csv():
         return jsonify(error=str(exc)), 400
 
     output = io.StringIO(newline="")
-    writer = csv.writer(output, delimiter=";", quoting=csv.QUOTE_MINIMAL, lineterminator="\\r\\n")
+    writer = csv.writer(output, delimiter=";", quoting=csv.QUOTE_MINIMAL, lineterminator="\r\n")
     writer.writerow(["Дата", "Банк", "Название", "Цель", "Категория", "Дебет", "Кредит", "Итого"])
     exported = 0
     for row in items:
@@ -393,7 +393,7 @@ def export_period_csv():
     if exported == 0:
         return jsonify(error="За выбранный период нет подтверждённых операций для экспорта."), 404
 
-    data = "\\ufeff" + output.getvalue()
+    data = "\ufeff" + output.getvalue()
     filename = f"bank_operations_{start.isoformat()}_{end.isoformat()}.csv"
     return send_file(io.BytesIO(data.encode("utf-8")), mimetype="text/csv; charset=utf-8",
                      as_attachment=True, download_name=filename)
